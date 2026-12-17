@@ -1,0 +1,39 @@
+name: Build Sanctum
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3 (Windows)
+        if: runner.os == 'Windows'
+        run: cmake --build build --config Release --target Sanctum_VST3 --parallel
+
+      - name: Build VST3 + AU (macOS, universal)
+        if: runner.os == 'macOS'
+        run: |
+          cmake --build build --config Release --target Sanctum_VST3 Sanctum_AU --parallel
+          # ad-hoc signature so Gatekeeper lets Ableton load the unsigned build
+          codesign --force --deep -s - "build/Sanctum_artefacts/Release/VST3/Sanctum Church Reverb.vst3"
+          codesign --force --deep -s - "build/Sanctum_artefacts/Release/AU/Sanctum Church Reverb.component"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sanctum-${{ runner.os }}
+          path: |
+            build/Sanctum_artefacts/Release/VST3
+            build/Sanctum_artefacts/Release/AU
